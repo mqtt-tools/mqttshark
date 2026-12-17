@@ -33,7 +33,7 @@ Further examples:
 mqttshark -p 1234:mqtt # Listen on port 1234, decoding as MQTT
 mqttshark -p 1234:mqtts --tls-keylog <file> # Listen on port 1234, decoding as MQTT over TLS.
 mqttshark -p 1234:ws # Listen on port 1234, decoding as WebSockets
-mqttshark -p 1234:mqtts --tls-keylog <file> # Listen on port 1234, decoding as MQTT over WebSockets over TLS.
+mqttshark -p 1234:wss --tls-keylog <file> # Listen on port 1234, decoding as MQTT over WebSockets over TLS.
 mqttshark -p 1883:mqtt,8883:mqtts,8080:ws,8081:wss # Listen on multiple ports
 ```
 

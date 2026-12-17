@@ -1430,40 +1430,47 @@ def ws_parse_packet(packet, ws_data):
     if rl == errstr:
         return mqtt
 
+    # Support multi packet per frame
+    body = ws_data[:rl]
+    del ws_data[:rl]
+
     protover = get_client_version(packet)
 
     if cmd == 0x00:
-        rl = ws_parse_reserved(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_reserved(packet, protover, mqtt, rl, body)
     elif cmd == 0x10:
-        rl = ws_parse_connect(packet, protover, cmd_full, mqtt, rl, ws_data)
+        rl = ws_parse_connect(packet, protover, cmd_full, mqtt, rl, body)
+        # Later packets in this same frame need to know the version.
+        if isinstance(mqtt['mqtt_mqtt_ver'], int):
+            set_client_version(packet, mqtt['mqtt_mqtt_ver'])
     elif cmd == 0x20:
-        rl = ws_parse_connack(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_connack(packet, protover, mqtt, rl, body)
     elif cmd == 0x30:
-        rl = ws_parse_publish(packet, protover, cmd_full, mqtt, rl, ws_data)
+        rl = ws_parse_publish(packet, protover, cmd_full, mqtt, rl, body)
     elif cmd == 0x40:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x50:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x60:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x70:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x80:
-        rl = ws_parse_subscribe(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_subscribe(packet, protover, mqtt, rl, body)
     elif cmd == 0x90:
-        rl = ws_parse_suback(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_suback(packet, protover, mqtt, rl, body)
     elif cmd == 0xA0:
-        rl = ws_parse_unsubscribe(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_unsubscribe(packet, protover, mqtt, rl, body)
     elif cmd == 0xB0:
-        rl = ws_parse_unsuback(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_unsuback(packet, protover, mqtt, rl, body)
     elif cmd == 0xC0:
-        rl = ws_parse_pingreq(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_pingreq(packet, protover, mqtt, rl, body)
     elif cmd == 0xD0:
-        rl = ws_parse_pingresp(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_pingresp(packet, protover, mqtt, rl, body)
     elif cmd == 0xE0:
-        rl = ws_parse_disconnect(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_disconnect(packet, protover, mqtt, rl, body)
     elif cmd == 0xF0:
-        rl = ws_parse_auth(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_auth(packet, protover, mqtt, rl, body)
 
     if rl > 0:
         set_malformed(packet)
@@ -1481,7 +1488,8 @@ def process_websockets(packet):
     mqtt = []
     for d in data:
         ws_data = d['data_data_data'].split(":")
-        mqtt.append(ws_parse_packet(packet, ws_data))
+        while len(ws_data) > 0:
+            mqtt.append(ws_parse_packet(packet, ws_data))
 
     #"mqtt_mqtt_hdr_reserved": "0",
     if len(mqtt) == 1:

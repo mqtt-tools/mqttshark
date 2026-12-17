@@ -1274,8 +1274,9 @@ def ws_parse_publish(packet, protover, cmd, mqtt, rl, ws_data):
     qos = (cmd & 0x06)>>1
     retain = (cmd & 0x01)
 
+    mqtt['mqtt_mqtt_dupflag'] = dup
     mqtt['mqtt_mqtt_qos'] = str(qos)
-    mqtt['mqtt_mqtt_retain'] = str(retain)
+    mqtt['mqtt_mqtt_retain'] = retain
 
     rl, topic = ws_parse_string(packet, rl, ws_data)
     mqtt['mqtt_mqtt_topic'] = topic

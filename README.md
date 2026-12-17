@@ -6,8 +6,8 @@ attempt to pretty print any MQTT messages received.
 It can decode MQTT packets tunnelled over WebSockets, and can decode TLS
 packets when pre-keys are available.
 
-mqttshark requires at least Python 3.6, and possibly something more recent than
-that. It also requires tshark to be installed.
+mqttshark supports at least Python 3.10, earlier versions may work but are not
+officially supported. It also requires tshark to be installed.
 
 ## Usage
 

@@ -1492,8 +1492,12 @@ def process_websockets(packet):
 def process_packets(tshark, args):
     while True:
         line = tshark.stdout.readline()
-        if tshark.returncode is not None:
-            sys.exit(tshark.returncode)
+        if line == b"":
+            sys.exit(0)
+
+        rc = tshark.poll()
+        if rc is not None:
+            sys.exit(rc)
 
         packet = json.loads(line)
 

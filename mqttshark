@@ -617,18 +617,24 @@ def print_publish(args, packet, mqtt):
     if len(payload) > args.truncate_payload:
         payload = payload[:args.truncate_payload] + "…"
 
+    qos = None
     try:
         qos = mqtt['mqtt_mqtt_qos']
-        if qos == "0":
-            publish_colour = PUBLISH0_colour
-        elif qos == "1":
-            publish_colour = PUBLISH1_colour
-        elif qos == "2":
-            publish_colour = PUBLISH2_colour
-        else:
-            publish_colour = ansi_error
     except KeyError:
-        qos = errstr
+        try:
+            qos = mqtt['mqtt_mqtt_subscription_options_qos']
+        except KeyError:
+            publish_colour = ansi_error
+            qos = errstr
+
+    if qos == "0":
+        publish_colour = PUBLISH0_colour
+    elif qos == "1":
+        publish_colour = PUBLISH1_colour
+    elif qos == "2":
+        publish_colour = PUBLISH2_colour
+    else:
+        publish_colour = ansi_error
 
     print_timestamp(packet)
     print_session_ports(packet)

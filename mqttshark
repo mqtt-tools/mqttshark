@@ -690,7 +690,10 @@ def print_sub_options(options_str):
         print(errstr, end="")
         return
 
-    options = int(options_str, 16)
+    if options_str[0:1] == "0x":
+        options = int(options_str, 16)
+    else:
+        options = int(options_str)
     qos = options & 0x03
 
     no_local = options & 0x04

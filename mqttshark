@@ -683,7 +683,7 @@ def print_publish(args, packet, mqtt):
 
 def print_simple(args, name, colour, packet, mqtt):
     """Print PUBACK/PUBREC/PUBREL/PUBCOMP packet"""
-    if "ACK" in args.suppress or "QOS-FLOW" in args.suppress:
+    if "ACK" in args.suppress or "QOS-FLOW" in args.suppress or (len(args.pick) > 0 and "PUBLISH" not in args.pick):
         return
 
     print_timestamp(packet)

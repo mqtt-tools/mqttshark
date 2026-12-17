@@ -139,7 +139,7 @@ all_props = {
    "24": ("will-delay-interval", "num"),
    "25": ("request-response-information", "num"),
    "26": ("response-information", "string"),
-   "18": ("server-reference", "string"),
+   "28": ("server-reference", "string"),
    "31": ("reason-string", "string"),
    "33": ("receive-maximum", "num"),
    "34": ("topic-alias-maximum", "num"),

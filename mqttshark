@@ -1321,7 +1321,7 @@ def ws_parse_subscribe(packet, protover, mqtt, rl, ws_data):
         rl, topic = ws_parse_string(packet, rl, ws_data)
         rl, qos = ws_parse_byte(packet, rl, ws_data)
         topics.append(topic)
-        qoss.append(qos)
+        qoss.append(str(qos))
 
     if len(topics) == 1:
         mqtt['mqtt_mqtt_topic'] = topics[0]

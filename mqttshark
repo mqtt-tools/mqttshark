@@ -832,12 +832,11 @@ def print_unsubscribe(args, packet, mqtt):
             topic = topic[:args.truncate_topic] + "…"
         print(f'topic="{topic_colour}{topic}{ansi_reset}"')
     else:
-        topic = [topic]
-        for i in range(0, len(topic)):
+        for t in topic:
             print_offset()
-            if len(topic[i]) > args.truncate_topic:
-                topic[i] = topic[i][:args.truncate_topic] + "…"
-            print(f'topic="{topic_colour}{topic[i]}{ansi_reset}"')
+            if len(t) > args.truncate_topic:
+                t = t[:args.truncate_topic] + "…"
+            print(f'topic="{topic_colour}{t}{ansi_reset}"')
     print_properties(args, mqtt)
 
 

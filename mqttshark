@@ -534,6 +534,11 @@ def print_will(args, mqtt):
 def print_connect(args, packet, mqtt):
     """Print CONNECT packet"""
     if "CONNECT" in args.suppress or (len(args.pick) > 0 and "CONNECT" not in args.pick):
+        try:
+            protover = mqtt['mqtt_mqtt_ver']
+            set_client_version(packet, int(protover))
+        except KeyError:
+            pass
         return
 
     try:

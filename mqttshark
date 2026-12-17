@@ -1571,7 +1571,7 @@ def process_packets(tshark, args):
 def main():
     args = get_args()
 
-    cmd = ["tshark", "-T", "ek", "-q"]
+    cmd = ["tshark", "-T", "ek", "-q", "-l"]
     if args.interface is not None:
         cmd += ["-i", args.interface]
 

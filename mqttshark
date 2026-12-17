@@ -1336,7 +1336,9 @@ def ws_parse_subscribe(packet, protover, mqtt, rl, ws_data):
 def ws_parse_suback(packet, protover, mqtt, rl, ws_data):
     rl, mqtt['mqtt_mqtt_msgid'] = ws_parse_uint16(packet, rl, ws_data)
 
-    rl = ws_parse_properties(packet, mqtt, rl, ws_data)
+    if protover == 5:
+        rl = ws_parse_properties(packet, mqtt, rl, ws_data)
+
     if rl == 1:
         rl, b = ws_parse_byte(packet, rl, ws_data)
         mqtt['mqtt_mqtt_suback_qos'] = str(b)

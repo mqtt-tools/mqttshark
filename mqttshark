@@ -167,7 +167,6 @@ clientid_colour = ansi_br_cyan
 keepalive_colour = ansi_br_cyan
 cleansession_colour = ansi_br_cyan
 protover_colour = ansi_br_cyan
-rc_colour = ansi_br_cyan
 mid_colour = ansi_br_cyan
 qos_colour = ansi_br_cyan
 username_colour = ansi_br_cyan

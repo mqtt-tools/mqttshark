@@ -1198,6 +1198,8 @@ def ws_parse_properties(packet, mqtt, rl, ws_data):
             i += 2
             ws_property_add_id(mqtt, propid)
             ws_property_add_number(mqtt, value)
+            if propid == 35: # topic-alias
+                mqtt['mqtt_mqtt_property_topic_alias'] = value
         elif propid in [38]:
             # utf-8 string pair
             readlen, key = ws_parse_string(packet, 0, ws_data)

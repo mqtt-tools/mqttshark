@@ -1411,8 +1411,6 @@ def ws_parse_auth(packet, protover, mqtt, rl, ws_data):
 # -----------------
 
 def set_malformed(packet):
-    print(",.....")
-    raise ValueError("")
     packet['layers']['_ws_malformed'] = {}
 
 def ws_parse_packet(packet, ws_data):

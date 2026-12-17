@@ -1232,8 +1232,8 @@ def ws_parse_connect(packet, protover, cmd, mqtt, rl, ws_data):
 
     rl, mqtt['mqtt_mqtt_clientid'] = ws_parse_string(packet, rl, ws_data)
     if mqtt['mqtt_mqtt_conflag_willflag']:
-        # FIXME - needs will specific prop parsing
-        rl = ws_parse_properties(packet, mqtt, rl, ws_data)
+        if mqtt['mqtt_mqtt_ver'] == 5:
+            rl = ws_parse_properties(packet, mqtt, rl, ws_data)
         rl, mqtt['mqtt_mqtt_willtopic'] = ws_parse_string(packet, rl, ws_data)
         rl, payloadlen = ws_parse_uint16(packet, rl, ws_data)
         if payloadlen == errstr:

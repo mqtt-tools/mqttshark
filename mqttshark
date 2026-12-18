@@ -319,12 +319,14 @@ def print_properties(args, mqtt):
                     value = prop_values.pop(0)
                 except (AttributeError, IndexError):
                     value = errstr
+            value = printable(value)
             if key is None:
                 print(f"{name} {property_colour}{value}{ansi_reset}")
             else:
+                key = printable(key)
                 print(f"{name} {property_colour}{key}{ansi_reset}={property_colour}{value}{ansi_reset}")
         except KeyError:
-            print(f"{errstr} %s" % prop_id)
+            print(f"{errstr} {printable(prop_id)}")
 
 
 def print_mid(mqtt):
@@ -461,6 +463,51 @@ def decode_will_payload(mqtt):
             return errstr
 
 
+_char_escapes = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def _escape_char(c):
+    if c in _char_escapes:
+        return _char_escapes[c]
+    if c.isprintable():
+        return c
+    n = ord(c)
+    if n < 0x100:
+        return f"\\x{n:02x}"
+    if n < 0x10000:
+        return f"\\u{n:04x}"
+    return f"\\U{n:08x}"
+
+
+def printable(value, limit=None):
+    """
+    Make text that came from the network safe to print to a terminal.
+
+    Control characters are rewritten as literals or \\xNN or \\uNNNN
+    """
+    out = []
+    count = 0
+    truncated = False
+    for i, part in enumerate(str(value).split(errstr)):
+        if i > 0:
+            if limit is not None and count >= limit:
+                truncated = True
+                break
+            out.append(errstr)
+            count += 1
+        for c in part:
+            if limit is not None and count >= limit:
+                truncated = True
+                break
+            out.append(_escape_char(c))
+            count += 1
+        if truncated:
+            break
+    if truncated:
+        out.append("…")
+    return "".join(out)
+
+
 def hex_or_dec_to_int(s):
     if s.startswith("0x"):
         return int(s, 16)
@@ -509,9 +556,7 @@ def print_will(args, mqtt):
         return
 
     try:
-        topic = mqtt['mqtt_mqtt_willtopic']
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
+        topic = printable(mqtt['mqtt_mqtt_willtopic'], args.truncate_topic)
     except KeyError:
         topic = errstr
 
@@ -520,7 +565,7 @@ def print_will(args, mqtt):
     except KeyError:
         qos = errstr
 
-    payload = decode_will_payload(mqtt)
+    payload = printable(decode_will_payload(mqtt))
 
     print(" "*(len(timestr)+1+5+2+5+1+2), end="")
     print(f"{WILL_colour}WILL{ansi_reset}        ", end="")
@@ -555,11 +600,11 @@ def print_connect(args, packet, mqtt):
     set_client_version(packet, int(protover))
 
     try:
-        username = mqtt['mqtt_mqtt_username']
+        username = printable(mqtt['mqtt_mqtt_username'])
     except KeyError:
         username = ""
     try:
-        password = mqtt['mqtt_mqtt_passwd']
+        password = printable(mqtt['mqtt_mqtt_passwd'])
     except KeyError:
         password = ""
 
@@ -573,9 +618,7 @@ def print_connect(args, packet, mqtt):
         keepalive = errstr
 
     try:
-        clientid = mqtt['mqtt_mqtt_clientid']
-        if len(clientid) > args.truncate_clientid:
-            clientid = clientid[:args.truncate_clientid] + "…"
+        clientid = printable(mqtt['mqtt_mqtt_clientid'], args.truncate_clientid)
     except KeyError:
         clientid = errstr
 
@@ -624,9 +667,7 @@ def print_publish(args, packet, mqtt):
     if "PUBLISH" in args.suppress or (len(args.pick) > 0 and "PUBLISH" not in args.pick):
         return
 
-    payload = decode_mqtt_payload(mqtt)
-    if len(payload) > args.truncate_payload:
-        payload = payload[:args.truncate_payload] + "…"
+    payload = printable(decode_mqtt_payload(mqtt), args.truncate_payload)
 
     qos = None
     try:
@@ -670,9 +711,7 @@ def print_publish(args, packet, mqtt):
         pass
 
     try:
-        topic = mqtt["mqtt_mqtt_topic"]
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
+        topic = printable(mqtt["mqtt_mqtt_topic"], args.truncate_topic)
     except KeyError:
         topic = errstr
 
@@ -754,21 +793,17 @@ def print_subscribe(args, packet, mqtt):
     print_mid(mqtt)
 
     if not isinstance(topic, list):
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
         if not isinstance(qos, list):
             print_sub_options(qos)
         else:
             print_sub_options(errstr)
-        print(f'  topic="{topic_colour}{topic}{ansi_reset}"')
+        print(f'  topic="{topic_colour}{printable(topic, args.truncate_topic)}{ansi_reset}"')
     else:
         print("")
         for i in range(0, len(topic)):
             print_offset()
-            if len(topic[i]) > args.truncate_topic:
-                topic[i] = topic[i][:args.truncate_topic] + "…"
             print_sub_options(qos[i])
-            print(f'  topic="{topic_colour}{topic[i]}{ansi_reset}"')
+            print(f'  topic="{topic_colour}{printable(topic[i], args.truncate_topic)}{ansi_reset}"')
     print_properties(args, mqtt)
 
 
@@ -832,15 +867,11 @@ def print_unsubscribe(args, packet, mqtt):
         topic = errstr
 
     if not isinstance(topic, list):
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
-        print(f'topic="{topic_colour}{topic}{ansi_reset}"')
+        print(f'topic="{topic_colour}{printable(topic, args.truncate_topic)}{ansi_reset}"')
     else:
         for t in topic:
             print_offset()
-            if len(t) > args.truncate_topic:
-                t = t[:args.truncate_topic] + "…"
-            print(f'topic="{topic_colour}{t}{ansi_reset}"')
+            print(f'topic="{topic_colour}{printable(t, args.truncate_topic)}{ansi_reset}"')
     print_properties(args, mqtt)
 
 

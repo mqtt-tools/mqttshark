@@ -49,11 +49,14 @@ This explains the meaning of some of the output:
 
 ![display output](details.png)
 
+Text that comes from the network (i.e. topics, payloads, client ids, usernames
+and property values) has control characters rewritten as test, e.g. a new line
+becomes the literal '\n'.
+
 
 ## Bugs
 
 * Will properties are not displayed - this seems to be a missing feature in tshark
-* Payloads with new lines may cause problems
 
 ## Contact
 

@@ -139,7 +139,7 @@ all_props = {
    "24": ("will-delay-interval", "num"),
    "25": ("request-response-information", "num"),
    "26": ("response-information", "string"),
-   "18": ("server-reference", "string"),
+   "28": ("server-reference", "string"),
    "31": ("reason-string", "string"),
    "33": ("receive-maximum", "num"),
    "34": ("topic-alias-maximum", "num"),
@@ -167,7 +167,6 @@ clientid_colour = ansi_br_cyan
 keepalive_colour = ansi_br_cyan
 cleansession_colour = ansi_br_cyan
 protover_colour = ansi_br_cyan
-rc_colour = ansi_br_cyan
 mid_colour = ansi_br_cyan
 qos_colour = ansi_br_cyan
 username_colour = ansi_br_cyan
@@ -320,12 +319,14 @@ def print_properties(args, mqtt):
                     value = prop_values.pop(0)
                 except (AttributeError, IndexError):
                     value = errstr
+            value = printable(value)
             if key is None:
                 print(f"{name} {property_colour}{value}{ansi_reset}")
             else:
+                key = printable(key)
                 print(f"{name} {property_colour}{key}{ansi_reset}={property_colour}{value}{ansi_reset}")
         except KeyError:
-            print(f"{errstr} %s" % prop_id)
+            print(f"{errstr} {printable(prop_id)}")
 
 
 def print_mid(mqtt):
@@ -462,6 +463,58 @@ def decode_will_payload(mqtt):
             return errstr
 
 
+_char_escapes = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def _escape_char(c):
+    if c in _char_escapes:
+        return _char_escapes[c]
+    if c.isprintable():
+        return c
+    n = ord(c)
+    if n < 0x100:
+        return f"\\x{n:02x}"
+    if n < 0x10000:
+        return f"\\u{n:04x}"
+    return f"\\U{n:08x}"
+
+
+def printable(value, limit=None):
+    """
+    Make text that came from the network safe to print to a terminal.
+
+    Control characters are rewritten as literals or \\xNN or \\uNNNN
+    """
+    out = []
+    count = 0
+    truncated = False
+    for i, part in enumerate(str(value).split(errstr)):
+        if i > 0:
+            if limit is not None and count >= limit:
+                truncated = True
+                break
+            out.append(errstr)
+            count += 1
+        for c in part:
+            if limit is not None and count >= limit:
+                truncated = True
+                break
+            out.append(_escape_char(c))
+            count += 1
+        if truncated:
+            break
+    if truncated:
+        out.append("…")
+    return "".join(out)
+
+
+def hex_or_dec_to_int(s):
+    if s.startswith("0x"):
+        return int(s, 16)
+    else:
+        return int(s, 10)
+
+
 # ============================================================
 # Packet printing functions
 # ============================================================
@@ -503,9 +556,7 @@ def print_will(args, mqtt):
         return
 
     try:
-        topic = mqtt['mqtt_mqtt_willtopic']
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
+        topic = printable(mqtt['mqtt_mqtt_willtopic'], args.truncate_topic)
     except KeyError:
         topic = errstr
 
@@ -514,7 +565,7 @@ def print_will(args, mqtt):
     except KeyError:
         qos = errstr
 
-    payload = decode_will_payload(mqtt)
+    payload = printable(decode_will_payload(mqtt))
 
     print(" "*(len(timestr)+1+5+2+5+1+2), end="")
     print(f"{WILL_colour}WILL{ansi_reset}        ", end="")
@@ -528,6 +579,11 @@ def print_will(args, mqtt):
 def print_connect(args, packet, mqtt):
     """Print CONNECT packet"""
     if "CONNECT" in args.suppress or (len(args.pick) > 0 and "CONNECT" not in args.pick):
+        try:
+            protover = mqtt['mqtt_mqtt_ver']
+            set_client_version(packet, int(protover))
+        except KeyError:
+            pass
         return
 
     try:
@@ -544,11 +600,11 @@ def print_connect(args, packet, mqtt):
     set_client_version(packet, int(protover))
 
     try:
-        username = mqtt['mqtt_mqtt_username']
+        username = printable(mqtt['mqtt_mqtt_username'])
     except KeyError:
         username = ""
     try:
-        password = mqtt['mqtt_mqtt_passwd']
+        password = printable(mqtt['mqtt_mqtt_passwd'])
     except KeyError:
         password = ""
 
@@ -562,9 +618,7 @@ def print_connect(args, packet, mqtt):
         keepalive = errstr
 
     try:
-        clientid = mqtt['mqtt_mqtt_clientid']
-        if len(clientid) > args.truncate_clientid:
-            clientid = clientid[:args.truncate_clientid] + "…"
+        clientid = printable(mqtt['mqtt_mqtt_clientid'], args.truncate_clientid)
     except KeyError:
         clientid = errstr
 
@@ -613,9 +667,7 @@ def print_publish(args, packet, mqtt):
     if "PUBLISH" in args.suppress or (len(args.pick) > 0 and "PUBLISH" not in args.pick):
         return
 
-    payload = decode_mqtt_payload(mqtt)
-    if len(payload) > args.truncate_payload:
-        payload = payload[:args.truncate_payload] + "…"
+    payload = printable(decode_mqtt_payload(mqtt), args.truncate_payload)
 
     qos = None
     try:
@@ -659,9 +711,7 @@ def print_publish(args, packet, mqtt):
         pass
 
     try:
-        topic = mqtt["mqtt_mqtt_topic"]
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
+        topic = printable(mqtt["mqtt_mqtt_topic"], args.truncate_topic)
     except KeyError:
         topic = errstr
 
@@ -672,7 +722,7 @@ def print_publish(args, packet, mqtt):
 
 def print_simple(args, name, colour, packet, mqtt):
     """Print PUBACK/PUBREC/PUBREL/PUBCOMP packet"""
-    if "ACK" in args.suppress or "QOS-FLOW" in args.suppress:
+    if "ACK" in args.suppress or "QOS-FLOW" in args.suppress or (len(args.pick) > 0 and "PUBLISH" not in args.pick):
         return
 
     print_timestamp(packet)
@@ -690,10 +740,7 @@ def print_sub_options(options_str):
         print(errstr, end="")
         return
 
-    if options_str[0:1] == "0x":
-        options = int(options_str, 16)
-    else:
-        options = int(options_str)
+    options = hex_or_dec_to_int(options_str)
     qos = options & 0x03
 
     no_local = options & 0x04
@@ -746,21 +793,17 @@ def print_subscribe(args, packet, mqtt):
     print_mid(mqtt)
 
     if not isinstance(topic, list):
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
         if not isinstance(qos, list):
             print_sub_options(qos)
         else:
             print_sub_options(errstr)
-        print(f'  topic="{topic_colour}{topic}{ansi_reset}"')
+        print(f'  topic="{topic_colour}{printable(topic, args.truncate_topic)}{ansi_reset}"')
     else:
         print("")
         for i in range(0, len(topic)):
             print_offset()
-            if len(topic[i]) > args.truncate_topic:
-                topic[i] = topic[i][:args.truncate_topic] + "…"
             print_sub_options(qos[i])
-            print(f'  topic="{topic_colour}{topic[i]}{ansi_reset}"')
+            print(f'  topic="{topic_colour}{printable(topic[i], args.truncate_topic)}{ansi_reset}"')
     print_properties(args, mqtt)
 
 
@@ -824,16 +867,11 @@ def print_unsubscribe(args, packet, mqtt):
         topic = errstr
 
     if not isinstance(topic, list):
-        if len(topic) > args.truncate_topic:
-            topic = topic[:args.truncate_topic] + "…"
-        print(f'topic="{topic_colour}{topic}{ansi_reset}"')
+        print(f'topic="{topic_colour}{printable(topic, args.truncate_topic)}{ansi_reset}"')
     else:
-        topic = [topic]
-        for i in range(0, len(topic)):
+        for t in topic:
             print_offset()
-            if len(topic[i]) > args.truncate_topic:
-                topic[i] = topic[i][:args.truncate_topic] + "…"
-            print(f'topic="{topic_colour}{topic[i]}{ansi_reset}"')
+            print(f'topic="{topic_colour}{printable(t, args.truncate_topic)}{ansi_reset}"')
     print_properties(args, mqtt)
 
 
@@ -977,7 +1015,7 @@ def get_args():
     )
     parser.add_argument(
         "-v", "--version", action="version",
-        version = f"{parser.prog} version 0.0.1"
+        version = f"{parser.prog} version 0.0.2"
     )
     parser.add_argument(
         "--tls-keylog", action="store", type=str, default=None,
@@ -1191,6 +1229,8 @@ def ws_parse_properties(packet, mqtt, rl, ws_data):
             i += 2
             ws_property_add_id(mqtt, propid)
             ws_property_add_number(mqtt, value)
+            if propid == 35: # topic-alias
+                mqtt['mqtt_mqtt_property_topic_alias'] = value
         elif propid in [38]:
             # utf-8 string pair
             readlen, key = ws_parse_string(packet, 0, ws_data)
@@ -1230,8 +1270,8 @@ def ws_parse_connect(packet, protover, cmd, mqtt, rl, ws_data):
 
     rl, mqtt['mqtt_mqtt_clientid'] = ws_parse_string(packet, rl, ws_data)
     if mqtt['mqtt_mqtt_conflag_willflag']:
-        # FIXME - needs will specific prop parsing
-        rl = ws_parse_properties(packet, mqtt, rl, ws_data)
+        if mqtt['mqtt_mqtt_ver'] == 5:
+            rl = ws_parse_properties(packet, mqtt, rl, ws_data)
         rl, mqtt['mqtt_mqtt_willtopic'] = ws_parse_string(packet, rl, ws_data)
         rl, payloadlen = ws_parse_uint16(packet, rl, ws_data)
         if payloadlen == errstr:
@@ -1256,10 +1296,15 @@ def ws_parse_connect(packet, protover, cmd, mqtt, rl, ws_data):
 
 def ws_parse_connack(packet, protover, mqtt, rl, ws_data):
     rl, flags = ws_parse_byte(packet, rl, ws_data)
-    mqtt['mqtt_mqtt_conack_val'] = str(flags)
+    if flags != errstr:
+        mqtt['mqtt_mqtt_conack_flags'] = f"0x{flags:02x}"
 
-    rl, reason_code = ws_parse_byte(packet, rl, ws_data)
-    mqtt['mqtt_mqtt_connack_reason_code'] = str(reason_code)
+    rl, code = ws_parse_byte(packet, rl, ws_data)
+    if code != errstr:
+        if protover == 5:
+            mqtt['mqtt_mqtt_connack_reason_code'] = str(code)
+        else:
+            mqtt['mqtt_mqtt_conack_val'] = str(code)
 
     if protover == 5:
         rl = ws_parse_properties(packet, mqtt, rl, ws_data)
@@ -1272,8 +1317,9 @@ def ws_parse_publish(packet, protover, cmd, mqtt, rl, ws_data):
     qos = (cmd & 0x06)>>1
     retain = (cmd & 0x01)
 
+    mqtt['mqtt_mqtt_dupflag'] = dup
     mqtt['mqtt_mqtt_qos'] = str(qos)
-    mqtt['mqtt_mqtt_retain'] = str(retain)
+    mqtt['mqtt_mqtt_retain'] = retain
 
     rl, topic = ws_parse_string(packet, rl, ws_data)
     mqtt['mqtt_mqtt_topic'] = topic
@@ -1318,7 +1364,7 @@ def ws_parse_subscribe(packet, protover, mqtt, rl, ws_data):
         rl, topic = ws_parse_string(packet, rl, ws_data)
         rl, qos = ws_parse_byte(packet, rl, ws_data)
         topics.append(topic)
-        qoss.append(qos)
+        qoss.append(str(qos))
 
     if len(topics) == 1:
         mqtt['mqtt_mqtt_topic'] = topics[0]
@@ -1333,7 +1379,9 @@ def ws_parse_subscribe(packet, protover, mqtt, rl, ws_data):
 def ws_parse_suback(packet, protover, mqtt, rl, ws_data):
     rl, mqtt['mqtt_mqtt_msgid'] = ws_parse_uint16(packet, rl, ws_data)
 
-    rl = ws_parse_properties(packet, mqtt, rl, ws_data)
+    if protover == 5:
+        rl = ws_parse_properties(packet, mqtt, rl, ws_data)
+
     if rl == 1:
         rl, b = ws_parse_byte(packet, rl, ws_data)
         mqtt['mqtt_mqtt_suback_qos'] = str(b)
@@ -1406,8 +1454,6 @@ def ws_parse_auth(packet, protover, mqtt, rl, ws_data):
 # -----------------
 
 def set_malformed(packet):
-    print(",.....")
-    raise ValueError("")
     packet['layers']['_ws_malformed'] = {}
 
 def ws_parse_packet(packet, ws_data):
@@ -1422,40 +1468,47 @@ def ws_parse_packet(packet, ws_data):
     if rl == errstr:
         return mqtt
 
+    # Support multi packet per frame
+    body = ws_data[:rl]
+    del ws_data[:rl]
+
     protover = get_client_version(packet)
 
     if cmd == 0x00:
-        rl = ws_parse_reserved(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_reserved(packet, protover, mqtt, rl, body)
     elif cmd == 0x10:
-        rl = ws_parse_connect(packet, protover, cmd_full, mqtt, rl, ws_data)
+        rl = ws_parse_connect(packet, protover, cmd_full, mqtt, rl, body)
+        # Later packets in this same frame need to know the version.
+        if isinstance(mqtt['mqtt_mqtt_ver'], int):
+            set_client_version(packet, mqtt['mqtt_mqtt_ver'])
     elif cmd == 0x20:
-        rl = ws_parse_connack(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_connack(packet, protover, mqtt, rl, body)
     elif cmd == 0x30:
-        rl = ws_parse_publish(packet, protover, cmd_full, mqtt, rl, ws_data)
+        rl = ws_parse_publish(packet, protover, cmd_full, mqtt, rl, body)
     elif cmd == 0x40:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x50:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x60:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x70:
-        rl = ws_parse_simple(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_simple(packet, protover, mqtt, rl, body)
     elif cmd == 0x80:
-        rl = ws_parse_subscribe(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_subscribe(packet, protover, mqtt, rl, body)
     elif cmd == 0x90:
-        rl = ws_parse_suback(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_suback(packet, protover, mqtt, rl, body)
     elif cmd == 0xA0:
-        rl = ws_parse_unsubscribe(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_unsubscribe(packet, protover, mqtt, rl, body)
     elif cmd == 0xB0:
-        rl = ws_parse_unsuback(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_unsuback(packet, protover, mqtt, rl, body)
     elif cmd == 0xC0:
-        rl = ws_parse_pingreq(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_pingreq(packet, protover, mqtt, rl, body)
     elif cmd == 0xD0:
-        rl = ws_parse_pingresp(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_pingresp(packet, protover, mqtt, rl, body)
     elif cmd == 0xE0:
-        rl = ws_parse_disconnect(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_disconnect(packet, protover, mqtt, rl, body)
     elif cmd == 0xF0:
-        rl = ws_parse_auth(packet, protover, mqtt, rl, ws_data)
+        rl = ws_parse_auth(packet, protover, mqtt, rl, body)
 
     if rl > 0:
         set_malformed(packet)
@@ -1473,7 +1526,8 @@ def process_websockets(packet):
     mqtt = []
     for d in data:
         ws_data = d['data_data_data'].split(":")
-        mqtt.append(ws_parse_packet(packet, ws_data))
+        while len(ws_data) > 0:
+            mqtt.append(ws_parse_packet(packet, ws_data))
 
     #"mqtt_mqtt_hdr_reserved": "0",
     if len(mqtt) == 1:
@@ -1489,8 +1543,11 @@ def process_websockets(packet):
 def process_packets(tshark, args):
     while True:
         line = tshark.stdout.readline()
-        if tshark.returncode is not None:
-            sys.exit(tshark.returncode)
+        if line == b"":
+            rc = tshark.wait(1)
+            if rc == None:
+                rc = 0
+            sys.exit(rc)
 
         packet = json.loads(line)
 
@@ -1511,7 +1568,7 @@ def process_packets(tshark, args):
 
         for mqtt in mqttlist:
             try:
-                hdr = int(mqtt['mqtt_mqtt_hdrflags'], 16)
+                hdr = hex_or_dec_to_int(mqtt['mqtt_mqtt_hdrflags'])
                 cmd = hdr & 0xF0
             except KeyError:
                 print_malformed(args, packet, mqtt)
@@ -1559,7 +1616,7 @@ def process_packets(tshark, args):
 def main():
     args = get_args()
 
-    cmd = ["tshark", "-T", "ek", "-q"]
+    cmd = ["tshark", "-T", "ek", "-q", "-l"]
     if args.interface is not None:
         cmd += ["-i", args.interface]
 
@@ -1615,4 +1672,5 @@ def main():
     tshark = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     process_packets(tshark, args)
 
-main()
+if __name__ == "__main__":
+    main()

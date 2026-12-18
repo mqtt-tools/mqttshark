@@ -14,7 +14,7 @@ def test_cli_version(capfd):
     """
     run_mqttshark("--version")
     out, err = capfd.readouterr()
-    assert out.strip() == "mqttshark version 0.0.1"
+    assert out.strip() == "mqttshark version 0.0.2"
 
 
 def test_cli_capture(capfd, mosquitto):
@@ -65,7 +65,7 @@ def test_cli_load_module(capsys):
     with pytest.raises(SystemExit):
         imp.load_source(name="mqttshark", pathname="mqttshark")
     out, err = capsys.readouterr()
-    assert out.strip() == "mqttshark version 0.0.1"
+    assert out.strip() == "mqttshark version 0.0.2"
 
 
 def run_mqttshark(arguments):

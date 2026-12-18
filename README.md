@@ -6,8 +6,8 @@ attempt to pretty print any MQTT messages received.
 It can decode MQTT packets tunnelled over WebSockets, and can decode TLS
 packets when pre-keys are available.
 
-mqttshark requires at least Python 3.6, and possibly something more recent than
-that. It also requires tshark to be installed.
+mqttshark supports at least Python 3.10, earlier versions may work but are not
+officially supported. It also requires tshark to be installed.
 
 ## Usage
 
@@ -33,7 +33,7 @@ Further examples:
 mqttshark -p 1234:mqtt # Listen on port 1234, decoding as MQTT
 mqttshark -p 1234:mqtts --tls-keylog <file> # Listen on port 1234, decoding as MQTT over TLS.
 mqttshark -p 1234:ws # Listen on port 1234, decoding as WebSockets
-mqttshark -p 1234:mqtts --tls-keylog <file> # Listen on port 1234, decoding as MQTT over WebSockets over TLS.
+mqttshark -p 1234:wss --tls-keylog <file> # Listen on port 1234, decoding as MQTT over WebSockets over TLS.
 mqttshark -p 1883:mqtt,8883:mqtts,8080:ws,8081:wss # Listen on multiple ports
 ```
 
@@ -49,11 +49,14 @@ This explains the meaning of some of the output:
 
 ![display output](details.png)
 
+Text that comes from the network (i.e. topics, payloads, client ids, usernames
+and property values) has control characters rewritten as test, e.g. a new line
+becomes the literal '\n'.
+
 
 ## Bugs
 
 * Will properties are not displayed - this seems to be a missing feature in tshark
-* Payloads with new lines may cause problems
 
 ## Contact
 
